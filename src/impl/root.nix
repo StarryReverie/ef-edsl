@@ -16,54 +16,54 @@ in
 let
   runFeatures = # ... -> AttrSet | Computation result of all features
     {
-      enabledFeatures, # [String] | All explicitly enabled features' names
+      enabledFeatures, # [String] | All explicitly enabled features' paths
       extraArgs ? { }, # AttrSet | Extra arguments to pass to features
     }:
     allRawFeatures: # AttrSet | All parsed feature definitions
     let
-      allNamesValid = lib.lists.all (
-        name:
-        if builtins.match "[A-Za-z0-9_\\-]+" name != null then
+      allPathsValid = lib.lists.all (
+        path:
+        if builtins.match "[A-Za-z0-9_\\-]+" path != null then
           true
         else
-          builtins.throw "'${name}' is not a valid feature name, only alphabets, digits, underscores, and hyphens are valid characters"
+          builtins.throw "'${path}' is not a valid feature path, only alphabets, digits, underscores, and hyphens are valid characters"
       ) (lib.attrsets.attrNames allRawFeatures);
 
       allFeatures = lib.attrsets.mapAttrs (
-        name: rawFeature:
+        path: rawFeature:
         parseFeatureDefinition {
           inherit efLib;
           inherit extraArgs;
-          featureName = name;
+          featurePath = path;
         } rawFeature
       ) allRawFeatures;
 
       result = runFeatureComputations {
-        explicitlyEnabledFeatureNames = enabledFeatures;
+        explicitlyEnabledFeaturePaths = enabledFeatures;
       } allFeatures;
     in
-    builtins.deepSeq allNamesValid result;
+    builtins.deepSeq allPathsValid result;
 
   # Run each feature's computation in toposort order of dependency graph
   runFeatureComputations = # ... -> AttrSet | Computation result of all features
     {
-      explicitlyEnabledFeatureNames, # [String] | All explicitly enabled features' names
+      explicitlyEnabledFeaturePaths, # [String] | All explicitly enabled features' paths
     }:
     allFeatures: # AttrSet | All parsed feature definitions
     let
-      graph = makeDependencyGraph allFeatures explicitlyEnabledFeatureNames;
+      graph = makeDependencyGraph allFeatures explicitlyEnabledFeaturePaths;
 
       extensionSchemas = lib.attrsets.mapAttrs (_: feature: feature.schemas.extensions) allFeatures;
 
       result = lib.attrsets.mapAttrs (
-        featureName: featureNode:
+        featurePath: featureNode:
         instantiateFeature {
-          inherit featureName;
+          inherit featurePath;
           inherit extensionSchemas;
           computedResults = result;
-          requiredFeatureNames = featureNode.required;
-          extendingFeatureNames = featureNode.extendedBy;
-        } allFeatures.${featureName}
+          requiredFeaturePaths = featureNode.required;
+          extendingFeaturePaths = featureNode.extendedBy;
+        } allFeatures.${featurePath}
       ) graph;
     in
     {
@@ -83,12 +83,12 @@ let
       );
 
       addFeatureTag =
-        featureName: effectKind:
-        lib.modules.setDefaultModuleLocation "<ef-computation:feature='${featureName}',scope='effect',kind='${effectKind}'>";
+        featurePath: effectKind:
+        lib.modules.setDefaultModuleLocation "<ef-computation:feature='${featurePath}',scope='effect',kind='${effectKind}'>";
 
       taggedEffects = lib.attrsets.mapAttrsToList (
-        featureName: result:
-        lib.attrsets.mapAttrs (effectKind: addFeatureTag featureName effectKind) result.effects
+        featurePath: result:
+        lib.attrsets.mapAttrs (effectKind: addFeatureTag featurePath effectKind) result.effects
       ) runResult.result;
 
       mergedEffects = lib.attrsets.mapAttrs (effectKind: _: {

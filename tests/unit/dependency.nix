@@ -27,8 +27,8 @@ let
   );
 
   toGraph =
-    allFeatures: explicitlyEnabledFeatureNames:
-    normalizeGraph (makeDependencyGraph allFeatures explicitlyEnabledFeatureNames);
+    allFeatures: explicitlyEnabledFeaturePaths:
+    normalizeGraph (makeDependencyGraph allFeatures explicitlyEnabledFeaturePaths);
 
   throws = expression: !(builtins.tryEval (builtins.deepSeq expression true)).success;
 in

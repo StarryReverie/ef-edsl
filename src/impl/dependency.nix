@@ -1,20 +1,20 @@
 { lib, use, ... }:
 let
-  # Resolve a dependency graph from enabled feature names
+  # Resolve a dependency graph from enabled feature paths
   makeDependencyGraph =
     allFeatures: # AttrSet | All parsed features definition
-    explicitlyEnabledFeatureNames: # [String] | All explicitly enabled features' names
+    explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
-      enabledFeatureNames = calcDependencyClosure allFeatures explicitlyEnabledFeatureNames;
+      enabledFeaturePaths = calcDependencyClosure allFeatures explicitlyEnabledFeaturePaths;
 
-      graphExpr = lib.attrsets.genAttrs enabledFeatureNames (featureName: {
-        required = extractRequires allFeatures.${featureName};
-        extendedBy = extractExtendedBy allFeatures enabledFeatureNames featureName;
+      graphExpr = lib.attrsets.genAttrs enabledFeaturePaths (featurePath: {
+        required = extractRequires allFeatures.${featurePath};
+        extendedBy = extractExtendedBy allFeatures enabledFeaturePaths featurePath;
       });
       graph = deepEvaluate (
         lib.lists.foldr (validator: res: validator res) graphExpr [
-          (withEnableDeclarationValidation allFeatures explicitlyEnabledFeatureNames)
-          (withRequiresDeclarationValidation allFeatures explicitlyEnabledFeatureNames)
+          (withEnableDeclarationValidation allFeatures explicitlyEnabledFeaturePaths)
+          (withRequiresDeclarationValidation allFeatures explicitlyEnabledFeaturePaths)
           (withExtendsDeclarationValidation allFeatures)
         ]
       );
@@ -25,7 +25,7 @@ let
           graph
         else
           builtins.throw "encountered cyclic dependency path ${
-            lib.strings.concatMapStringsSep " -> " (name: "'${name}'") maybeCycle
+            lib.strings.concatMapStringsSep " -> " (featurePath: "'${featurePath}'") maybeCycle
           }";
     in
     result;
@@ -33,42 +33,42 @@ let
   # Check explicitly enabled features
   withEnableDeclarationValidation = # ... -> Any -> Any | Wrap any value after forcing validation
     allFeatures: # AttrSet | All parsed features definition
-    explicitlyEnabledFeatureNames: # [String] | All explicitly enabled features' names
+    explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     builtins.deepSeq (
-      lib.flip lib.lists.all explicitlyEnabledFeatureNames (
-        featureName:
-        if lib.attrsets.hasAttr featureName allFeatures then
+      lib.flip lib.lists.all explicitlyEnabledFeaturePaths (
+        featurePath:
+        if lib.attrsets.hasAttr featurePath allFeatures then
           true
         else
-          builtins.throw "explicitly enabled feature '${featureName}' doesn't exist"
+          builtins.throw "explicitly enabled feature '${featurePath}' doesn't exist"
       )
     );
 
   # Check `requires` declaration in all features
   withRequiresDeclarationValidation = # ... -> Any -> Any | Wrap any value after forcing validation
     allFeatures: # AttrSet | All parsed features definition
-    explicitlyEnabledFeatureNames: # [String] | All explicitly enabled features' names
+    explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
-      explicitNameSet = lib.attrsets.genAttrs explicitlyEnabledFeatureNames (_: true);
+      explicitPathSet = lib.attrsets.genAttrs explicitlyEnabledFeaturePaths (_: true);
     in
     builtins.deepSeq (
       lib.flip lib.attrsets.mapAttrs allFeatures (
-        featureName: feature:
+        featurePath: feature:
         lib.flip lib.lists.all feature.requires (
           { isExplicit, ... }@declaration:
           let
-            requiredName = declaration.name;
+            requiredPath = declaration.path;
           in
-          if featureName == requiredName then
-            builtins.throw "feature '${featureName}' can't depend on itself"
-          else if !(lib.attrsets.hasAttr requiredName allFeatures) then
-            builtins.throw "feature '${featureName}' depends on non-existent feature '${requiredName}'"
+          if featurePath == requiredPath then
+            builtins.throw "feature '${featurePath}' can't depend on itself"
+          else if !(lib.attrsets.hasAttr requiredPath allFeatures) then
+            builtins.throw "feature '${featurePath}' depends on non-existent feature '${requiredPath}'"
           else if
-            (lib.attrsets.hasAttr featureName explicitNameSet)
+            (lib.attrsets.hasAttr featurePath explicitPathSet)
             && isExplicit
-            && !(lib.attrsets.hasAttr requiredName explicitNameSet)
+            && !(lib.attrsets.hasAttr requiredPath explicitPathSet)
           then
-            builtins.throw "feature '${featureName}' is enabled explicitly and requires feature '${requiredName}' to be enabled explicitly as well, but '${requiredName}' is not"
+            builtins.throw "feature '${featurePath}' is enabled explicitly and requires feature '${requiredPath}' to be enabled explicitly as well, but '${requiredPath}' is not"
           else
             true
         )
@@ -80,13 +80,13 @@ let
     allFeatures: # AttrSet | All parsed features definition
     builtins.deepSeq (
       lib.flip lib.attrsets.mapAttrs allFeatures (
-        featureName: feature:
+        featurePath: feature:
         lib.flip lib.lists.all feature.extends (
-          extendedName:
-          if featureName == extendedName then
-            builtins.throw "feature '${featureName}' can't extend itself"
-          else if !(lib.attrsets.hasAttr extendedName allFeatures) then
-            builtins.throw "feature '${featureName}' extends non-existent feature '${extendedName}'"
+          extendedPath:
+          if featurePath == extendedPath then
+            builtins.throw "feature '${featurePath}' can't extend itself"
+          else if !(lib.attrsets.hasAttr extendedPath allFeatures) then
+            builtins.throw "feature '${featurePath}' extends non-existent feature '${extendedPath}'"
           else
             true
         )
@@ -96,18 +96,18 @@ let
   # Calculate dependency closure
   calcDependencyClosure = # ... -> [String] | All enabled features
     allFeatures: # AttrSet | All parsed features definition
-    explicitlyEnabledFeatureNames: # [String] | All explicitly enabled features' names
+    explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
-      toNode = name: { key = name; };
+      toNode = path: { key = path; };
       fromNode = { key, ... }: key;
 
       rawResult = builtins.genericClosure {
-        startSet = lib.lists.map toNode explicitlyEnabledFeatureNames;
+        startSet = lib.lists.map toNode explicitlyEnabledFeaturePaths;
         operator =
           node:
           let
-            name = fromNode node;
-            nextNodes = extractRequires allFeatures.${name};
+            path = fromNode node;
+            nextNodes = extractRequires allFeatures.${path};
           in
           deepEvaluate (lib.lists.map toNode nextNodes);
       };
@@ -116,18 +116,18 @@ let
     result;
 
   # Extract a deduplicated `requires` list from a feature definition
-  extractRequires = # ... | All required features' names
+  extractRequires = # ... | All required features' paths
     feature: # AttrSet | The target feature
-    lib.lists.naturalSort (nubStrings (lib.lists.map ({ name, ... }: name) feature.requires));
+    lib.lists.naturalSort (nubStrings (lib.lists.map ({ path, ... }: path) feature.requires));
 
   extractExtendedBy =
     allFeatures: # AttrSet | All parsed features definition
-    enabledFeatureNames: # [String] | All enabled features' names
-    featureName: # String | Name of the current feature
+    enabledFeaturePaths: # [String] | All enabled features' paths
+    featurePath: # String | Path of the current feature
     lib.lists.naturalSort (
       lib.lists.filter (
-        otherFeatureName: lib.lists.elem featureName allFeatures.${otherFeatureName}.extends
-      ) enabledFeatureNames
+        otherFeaturePath: lib.lists.elem featurePath allFeatures.${otherFeaturePath}.extends
+      ) enabledFeaturePaths
     );
 
   # Deduplicate a list of strings. The ordering is not guaranteed to be preserved
@@ -150,7 +150,7 @@ let
     if lib.attrsets.hasAttr "cycle" toposortResult then
       let
         loop = lib.lists.head toposortResult.loops;
-        index = lib.lists.findFirstIndex (name: name == loop) null toposortResult.cycle;
+        index = lib.lists.findFirstIndex (featurePath: featurePath == loop) null toposortResult.cycle;
         cyclePath = (lib.lists.drop index toposortResult.cycle) ++ [ loop ];
       in
       cyclePath

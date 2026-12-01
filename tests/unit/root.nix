@@ -183,14 +183,14 @@ in
           } features).result;
       in
       {
-        names = lib.attrsets.attrNames result;
+        paths = lib.attrsets.attrNames result;
         base = result."base".value;
         app = result."app".value;
         extra = result."extra".value;
         hasUnused = result ? "unused";
       };
     expected = {
-      names = [
+      paths = [
         "app"
         "base"
         "extra"
@@ -246,12 +246,12 @@ in
           } features).result;
       in
       {
-        names = lib.attrsets.attrNames result;
+        paths = lib.attrsets.attrNames result;
         extender = result."extender".extensions;
         hasTarget = result ? "target";
       };
     expected = {
-      names = [ "extender" ];
+      paths = [ "extender" ];
       extender = {
         "target".profile = {
           content = "from-extender";
@@ -324,34 +324,36 @@ in
     };
   };
 
-  "feature names are validated" = {
+  "feature paths are validated" = {
     expr =
       let
-        runWithName =
-          name:
+        runWithPath =
+          path:
           runFeatures
             {
-              enabledFeatures = [ name ];
+              enabledFeatures = [ path ];
               extraArgs = { };
             }
             {
-              ${name} = { ... }: {
+              ${path} = { ... }: {
                 computation = { ... }: { };
               };
             };
-        throws = name: !(builtins.tryEval (builtins.deepSeq (runWithName name) true)).success;
+        throws = path: !(builtins.tryEval (builtins.deepSeq (runWithPath path) true)).success;
       in
       {
-        validNames = lib.attrsets.attrNames (runWithName "valid_Name-123").result;
+        validPaths = lib.attrsets.attrNames (runWithPath "valid_Name-123").result;
         slashRejected = throws "bad/name";
         spaceRejected = throws "bad name";
         dotRejected = throws "bad.name";
+        emptyRejected = throws "";
       };
     expected = {
-      validNames = [ "valid_Name-123" ];
+      validPaths = [ "valid_Name-123" ];
       slashRejected = true;
       spaceRejected = true;
       dotRejected = true;
+      emptyRejected = true;
     };
   };
 }

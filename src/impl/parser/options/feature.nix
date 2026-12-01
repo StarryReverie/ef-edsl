@@ -5,9 +5,10 @@ let
     requires = lib.mkOption {
       type = lib.types.listOf (
         lib.types.submodule {
-          options.name = lib.mkOption {
+          options.path = lib.mkOption {
             type = lib.types.str;
-            description = "Unique identifier of a feature";
+            # TODO: Add more about relative path
+            description = "Relative path to a feature";
             example = "environment";
           };
 
@@ -123,18 +124,18 @@ let
         are represented by the ordinary nix module system.
       '';
       example = lib.literalExpression ''
-        # `requisites.<otherFeatureName>.<...>`
+        # `requisites.<otherFeaturePath>.<...>`
         #   - e.g. `requisites."constants".hostName`
         # `extensions.<selfExtensionName>.<...>`
         #   - e.g. `rawExtensions.variables.anySession."EDITOR"`
-        # `rawExtensions.<selfExtensionName>.<otherFeatureName>.<...>`
+        # `rawExtensions.<selfExtensionName>.<otherFeaturePath>.<...>`
         #   - e.g. `rawExtensions.variables."helix".anySession."EDITOR"`
         { requisites, rawExtensions, ... }: {
           value = {
             envFile = "~/.config/environment.d/60-custom-session-vars.conf";
           };
 
-          # `extensions.<otherFeatureName>.<otherExtensionName>`
+          # `extensions.<otherFeaturePath>.<otherExtensionName>`
           extensions."shell".profile = {
             content = "...";
             priority = 1000;

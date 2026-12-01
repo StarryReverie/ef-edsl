@@ -10,7 +10,7 @@ let
     {
       valueSchema, # AttrSet | Option declaration or tree of feature's output value
       extensionSchemas, # AttrSet | Option declaration or tree of other features' extensions used here
-      featureName, # AttrSet | Feature name from which this computation result comes
+      featurePath, # AttrSet | Feature path from which this computation result comes
     }:
     computationResult: # AttrSet | Computation result passed outer schema validation
     let
@@ -27,22 +27,22 @@ let
 
           result = parseWithOption {
             options = valueOptionTree;
-            location = "<ef-computation:feature='${featureName}',scope='value'>";
+            location = "<ef-computation:feature='${featurePath}',scope='value'>";
           } valueConfig;
         in
         result.value;
 
       validExtensions = lib.flip lib.attrsets.mapAttrs computationResult.extensions (
-        otherFeatureName: otherExtensionAttrs:
+        otherFeaturePath: otherExtensionAttrs:
         lib.flip lib.attrsets.mapAttrs otherExtensionAttrs (
           otherExtensionName: extensionContent:
           let
             otherFeatureExtensionSchemas =
-              extensionSchemas.${otherFeatureName}
-                or (builtins.throw "schemas for feature '${otherFeatureName}' don't exist or that feature is not declared in `extends`");
+              extensionSchemas.${otherFeaturePath}
+                or (builtins.throw "schemas for feature '${otherFeaturePath}' don't exist or that feature is not declared in `extends`");
             otherExtensionSchema =
               otherFeatureExtensionSchemas.${otherExtensionName}
-                or (builtins.throw "schema for extension '${otherExtensionName}' from '${otherFeatureName}' doesn't exist");
+                or (builtins.throw "schema for extension '${otherExtensionName}' from '${otherFeaturePath}' doesn't exist");
 
             extensionOptionTree = {
               extension = otherExtensionSchema;
@@ -53,7 +53,7 @@ let
 
             result = parseWithOption {
               options = extensionOptionTree;
-              location = "<ef-computation:feature='${featureName}',scope='extension',to='${otherFeatureName}',extension='${otherExtensionName}'>";
+              location = "<ef-computation:feature='${featurePath}',scope='extension',to='${otherFeaturePath}',extension='${otherExtensionName}'>";
             } extensionConfig;
           in
           result.extension

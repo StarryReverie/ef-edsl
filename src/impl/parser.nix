@@ -16,7 +16,7 @@ let
     {
       efLib, # AttrSet | Collection of utility functions to be passed to the feature
       extraArgs, # AttrSet | Extra arguments to be used by the feature
-      featureName, # String | Name of this feature
+      featurePath, # String | Path of this feature
     }:
     featureDef: # AttrSet -> AttrSet | Target feature definition
     let
@@ -26,18 +26,18 @@ let
     in
     parseWithOption {
       options = featureOption;
-      location = "<ef-feature:feature='${featureName}'>";
+      location = "<ef-feature:feature='${featurePath}'>";
     } (featureDef featureArgs);
 
   # Given a feature computation's result, check its schema and return it if valid
   parseFeatureComputation = # ... -> AttrSet | Valid computation result
     {
-      featureName, # String | Name of this feature
+      featurePath, # String | Path of this feature
     }:
     computationResult: # AttrSet | Raw computation result
     parseWithOption {
       options = computationOption;
-      location = "<ef-computation:feature='${featureName}'>";
+      location = "<ef-computation:feature='${featurePath}'>";
     } computationResult;
 in
 {

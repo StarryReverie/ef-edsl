@@ -13,19 +13,19 @@ let
   # enabled, the dependent feature should also be enabled explicitly. However, if the current
   # feature is implicitly enabled via other feature's `useImplicitly`, the dependent feature needn't
   # to be declared to be enabled.
-  useExplicitly = # ... -> [{ name :: String, isExplicit :: Bool }] | The underlying declaration
-    name: # Name of the dependent feature
+  useExplicitly = # ... -> [{ path :: String, isExplicit :: Bool }] | The underlying declaration
+    path: # Path of the dependent feature
     {
-      inherit name;
+      inherit path;
       isExplicit = true;
     };
 
   # Declare an implicit feature dependency in `requires`. When the current feature is enabled, this
   # dependent feature will also be enabled.
-  useImplicitly = # ... -> [{ name :: String, isExplicit :: Bool }] | The underlying declaration
-    name: # Name of the dependent feature
+  useImplicitly = # ... -> [{ path :: String, isExplicit :: Bool }] | The underlying declaration
+    path: # Path of the dependent feature
     {
-      inherit name;
+      inherit path;
       isExplicit = false;
     };
 

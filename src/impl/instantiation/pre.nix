@@ -8,15 +8,15 @@ let
   # Collect a feature's required features' computation outputs
   collectRequisites = # ... -> AttrSet | Data to be passed as `requisites` to this feature
     {
-      requiredFeatureNames, # [String] | All required features' names
+      requiredFeaturePaths, # [String] | All required features' paths
     }:
     computedResults: # AttrSet | Previously computed features' results
-    lib.attrsets.genAttrs requiredFeatureNames (
-      featureName:
+    lib.attrsets.genAttrs requiredFeaturePaths (
+      featurePath:
       let
         featureResult =
-          computedResults.${featureName}
-            or (builtins.throw "unreachable: computation result of '${featureName}' doesn't exist");
+          computedResults.${featurePath}
+            or (builtins.throw "unreachable: computation result of '${featurePath}' doesn't exist");
       in
       featureResult.value
     );
@@ -24,31 +24,31 @@ let
   # Collect a feature's extension data from other features without merging.
   collectRawExtensions = # ... -> AttrSet | Data to be passed as `extensions` to this feature
     {
-      extendingFeatureNames, # [String] | All names of features that extend this feature
-      currentFeatureName, # String | This feature's name
+      extendingFeaturePaths, # [String] | All paths of features that extend this feature
+      currentFeaturePath, # String | This feature's path
       extensionNames, # [String] | This feature's all extension points' names
     }:
     computedResults: # AttrSet | Previously computed features' results
     let
       extractExtensionToOptionals =
-        extensionName: otherFeatureName:
+        extensionName: otherFeaturePath:
         let
           featureResult =
-            computedResults.${otherFeatureName}
-              or (builtins.throw "unreachable: computation result of '${otherFeatureName}' doesn't exist");
+            computedResults.${otherFeaturePath}
+              or (builtins.throw "unreachable: computation result of '${otherFeaturePath}' doesn't exist");
           extensionsAttrs = featureResult.extensions;
         in
-        if lib.attrsets.hasAttrByPath [ currentFeatureName extensionName ] extensionsAttrs then
+        if lib.attrsets.hasAttrByPath [ currentFeaturePath extensionName ] extensionsAttrs then
           lib.singleton {
-            name = otherFeatureName;
-            value = extensionsAttrs.${currentFeatureName}.${extensionName};
+            name = otherFeaturePath;
+            value = extensionsAttrs.${currentFeaturePath}.${extensionName};
           }
         else
           [ ];
     in
     lib.attrsets.genAttrs extensionNames (
       extensionName:
-      lib.pipe extendingFeatureNames [
+      lib.pipe extendingFeaturePaths [
         (lib.lists.concatMap (extractExtensionToOptionals extensionName))
         lib.attrsets.listToAttrs
       ]
@@ -58,9 +58,9 @@ let
   mergeRawExtensions =
     {
       extensionSchemas, # AttrSet | Extension schemas of all extension points
-      featureName, # AttrSet | Feature name from which this computation result comes
+      featurePath, # AttrSet | Feature path from which this computation result comes
     }:
-    rawExtensions: # AttrSet | Extension data grouped by extension point and feature name
+    rawExtensions: # AttrSet | Extension data grouped by extension point and feature path
     lib.flip lib.attrsets.mapAttrs rawExtensions (
       extensionName: extensionValues:
       let
@@ -75,7 +75,7 @@ let
 
         result = parseWithOption {
           options = extensionOptionTree;
-          location = "<ef-computation-pre:feature='${featureName}',scope='extensionMerging',extension='${extensionName}'>";
+          location = "<ef-computation-pre:feature='${featurePath}',scope='extensionMerging',extension='${extensionName}'>";
         } extensionConfig;
       in
       result.extension

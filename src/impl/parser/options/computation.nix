@@ -28,7 +28,7 @@ let
         only declare their extension point schema and will receive all extension data from outside
         when doing their own computation.
 
-        The structure of this option is `.<otherFeatureName>.<otherExtensionName> = ...`.
+        The structure of this option is `.<otherFeaturePath>.<otherExtensionName> = ...`.
       '';
       example = lib.literalExpression ''
         {
