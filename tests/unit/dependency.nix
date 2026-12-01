@@ -353,7 +353,7 @@ in
     } [ "a" ];
     expectedError = {
       type = "ThrownError";
-      msg = "feature 'z' depends on non-existent feature 'ghost'";
+      msg = "depends on non-existent feature '@root/ghost' \\(resolved to 'ghost'\\)";
     };
   };
 

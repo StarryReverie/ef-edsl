@@ -46,13 +46,14 @@ let
               otherFeaturePath = featureContext.pathResolution.${otherFeatureRelativePath};
             in
             extensionSchemas.${otherFeaturePath}
-              or (builtins.throw "feature '${otherFeaturePath}' extended by the current feature '${featurePath}' doesn't exist")
+              or (builtins.throw "feature '${otherFeatureRelativePath}' (resolved to '${otherFeaturePath}') extended by the current feature '${featurePath}' doesn't exist")
           );
 
           validResult = validateComputationResult {
             valueSchema = featureContext.definition.schemas.value;
             extensionSchemas = filteredExtensionSchemas;
             inherit featurePath;
+            inherit (featureContext) pathResolution;
           } rawResult;
 
           # The extension data inside `validResult` is keyed by relative path. Convert to absolute.

@@ -54,21 +54,22 @@ let
     builtins.deepSeq (
       lib.flip lib.attrsets.mapAttrs flatFeatureScope (
         featurePath: featureContext:
-        lib.flip lib.lists.all featureContext.resolvedRequires (
+        lib.flip lib.lists.all featureContext.definition.requires (
           { isExplicit, ... }@declaration:
           let
-            requiredPath = declaration.path;
+            requiredRelativePath = declaration.path;
+            requiredPath = featureContext.pathResolution.${requiredRelativePath};
           in
           if featurePath == requiredPath then
-            builtins.throw "feature '${featurePath}' can't depend on itself"
+            builtins.throw "feature '${featurePath}' can't depend on itself (via ${requiredRelativePath})"
           else if !(lib.attrsets.hasAttr requiredPath flatFeatureScope) then
-            builtins.throw "feature '${featurePath}' depends on non-existent feature '${requiredPath}'"
+            builtins.throw "feature '${featurePath}' depends on non-existent feature '${requiredRelativePath}' (resolved to '${requiredPath}')"
           else if
             (lib.attrsets.hasAttr featurePath explicitPathSet)
             && isExplicit
             && !(lib.attrsets.hasAttr requiredPath explicitPathSet)
           then
-            builtins.throw "feature '${featurePath}' is enabled explicitly and requires feature '${requiredPath}' to be enabled explicitly as well, but '${requiredPath}' is not"
+            builtins.throw "feature '${featurePath}' is enabled explicitly and requires feature '${requiredRelativePath}' (resolved to '${requiredPath}') to be enabled explicitly as well, but '${requiredPath} is not"
           else
             true
         )
@@ -81,12 +82,15 @@ let
     builtins.deepSeq (
       lib.flip lib.attrsets.mapAttrs flatFeatureScope (
         featurePath: featureContext:
-        lib.flip lib.lists.all featureContext.resolvedExtends (
-          extendedPath:
+        lib.flip lib.lists.all featureContext.definition.extends (
+          extendedRelativePath:
+          let
+            extendedPath = featureContext.pathResolution.${extendedRelativePath};
+          in
           if featurePath == extendedPath then
-            builtins.throw "feature '${featurePath}' can't extend itself"
+            builtins.throw "feature '${featurePath}' can't extend itself (via ${extendedRelativePath})"
           else if !(lib.attrsets.hasAttr extendedPath flatFeatureScope) then
-            builtins.throw "feature '${featurePath}' extends non-existent feature '${extendedPath}'"
+            builtins.throw "feature '${featurePath}' extends non-existent feature '${extendedRelativePath}' (resolved to '${extendedPath}')"
           else
             true
         )
