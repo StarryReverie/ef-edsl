@@ -2,20 +2,20 @@
 let
   # Resolve a dependency graph from enabled feature paths
   makeDependencyGraph =
-    allFeatures: # AttrSet | All parsed features definition
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
-      enabledFeaturePaths = calcDependencyClosure allFeatures explicitlyEnabledFeaturePaths;
+      enabledFeaturePaths = calcDependencyClosure flatFeatureScope explicitlyEnabledFeaturePaths;
 
       graphExpr = lib.attrsets.genAttrs enabledFeaturePaths (featurePath: {
-        required = extractRequires allFeatures.${featurePath};
-        extendedBy = extractExtendedBy allFeatures enabledFeaturePaths featurePath;
+        required = extractRequires flatFeatureScope.${featurePath};
+        extendedBy = extractExtendedBy flatFeatureScope enabledFeaturePaths featurePath;
       });
       graph = deepEvaluate (
         lib.lists.foldr (validator: res: validator res) graphExpr [
-          (withEnableDeclarationValidation allFeatures explicitlyEnabledFeaturePaths)
-          (withRequiresDeclarationValidation allFeatures explicitlyEnabledFeaturePaths)
-          (withExtendsDeclarationValidation allFeatures)
+          (withEnableDeclarationValidation flatFeatureScope explicitlyEnabledFeaturePaths)
+          (withRequiresDeclarationValidation flatFeatureScope explicitlyEnabledFeaturePaths)
+          (withExtendsDeclarationValidation flatFeatureScope)
         ]
       );
 
@@ -32,12 +32,12 @@ let
 
   # Check explicitly enabled features
   withEnableDeclarationValidation = # ... -> Any -> Any | Wrap any value after forcing validation
-    allFeatures: # AttrSet | All parsed features definition
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     builtins.deepSeq (
       lib.flip lib.lists.all explicitlyEnabledFeaturePaths (
         featurePath:
-        if lib.attrsets.hasAttr featurePath allFeatures then
+        if lib.attrsets.hasAttr featurePath flatFeatureScope then
           true
         else
           builtins.throw "explicitly enabled feature '${featurePath}' doesn't exist"
@@ -46,22 +46,22 @@ let
 
   # Check `requires` declaration in all features
   withRequiresDeclarationValidation = # ... -> Any -> Any | Wrap any value after forcing validation
-    allFeatures: # AttrSet | All parsed features definition
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
       explicitPathSet = lib.attrsets.genAttrs explicitlyEnabledFeaturePaths (_: true);
     in
     builtins.deepSeq (
-      lib.flip lib.attrsets.mapAttrs allFeatures (
-        featurePath: feature:
-        lib.flip lib.lists.all feature.requires (
+      lib.flip lib.attrsets.mapAttrs flatFeatureScope (
+        featurePath: featureContext:
+        lib.flip lib.lists.all featureContext.resolvedRequires (
           { isExplicit, ... }@declaration:
           let
             requiredPath = declaration.path;
           in
           if featurePath == requiredPath then
             builtins.throw "feature '${featurePath}' can't depend on itself"
-          else if !(lib.attrsets.hasAttr requiredPath allFeatures) then
+          else if !(lib.attrsets.hasAttr requiredPath flatFeatureScope) then
             builtins.throw "feature '${featurePath}' depends on non-existent feature '${requiredPath}'"
           else if
             (lib.attrsets.hasAttr featurePath explicitPathSet)
@@ -77,15 +77,15 @@ let
 
   # Check `extends` declaration in all features
   withExtendsDeclarationValidation = # ... -> Any -> Any | Wrap any value after forcing validation
-    allFeatures: # AttrSet | All parsed features definition
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     builtins.deepSeq (
-      lib.flip lib.attrsets.mapAttrs allFeatures (
-        featurePath: feature:
-        lib.flip lib.lists.all feature.extends (
+      lib.flip lib.attrsets.mapAttrs flatFeatureScope (
+        featurePath: featureContext:
+        lib.flip lib.lists.all featureContext.resolvedExtends (
           extendedPath:
           if featurePath == extendedPath then
             builtins.throw "feature '${featurePath}' can't extend itself"
-          else if !(lib.attrsets.hasAttr extendedPath allFeatures) then
+          else if !(lib.attrsets.hasAttr extendedPath flatFeatureScope) then
             builtins.throw "feature '${featurePath}' extends non-existent feature '${extendedPath}'"
           else
             true
@@ -95,7 +95,7 @@ let
 
   # Calculate dependency closure
   calcDependencyClosure = # ... -> [String] | All enabled features
-    allFeatures: # AttrSet | All parsed features definition
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     explicitlyEnabledFeaturePaths: # [String] | All explicitly enabled features' paths
     let
       toNode = path: { key = path; };
@@ -107,7 +107,7 @@ let
           node:
           let
             path = fromNode node;
-            nextNodes = extractRequires allFeatures.${path};
+            nextNodes = extractRequires flatFeatureScope.${path};
           in
           deepEvaluate (lib.lists.map toNode nextNodes);
       };
@@ -117,8 +117,10 @@ let
 
   # Extract a deduplicated `requires` list from a feature definition
   extractRequires = # ... | All required features' paths
-    feature: # AttrSet | The target feature
-    lib.lists.naturalSort (nubStrings (lib.lists.map ({ path, ... }: path) feature.requires));
+    featureContext: # AttrSet | The target feature context
+    lib.lists.naturalSort (
+      nubStrings (lib.lists.map ({ path, ... }: path) featureContext.resolvedRequires)
+    );
 
   extractExtendedBy =
     allFeatures: # AttrSet | All parsed features definition
@@ -126,7 +128,7 @@ let
     featurePath: # String | Path of the current feature
     lib.lists.naturalSort (
       lib.lists.filter (
-        otherFeaturePath: lib.lists.elem featurePath allFeatures.${otherFeaturePath}.extends
+        otherFeaturePath: lib.lists.elem featurePath allFeatures.${otherFeaturePath}.resolvedExtends
       ) enabledFeaturePaths
     );
 

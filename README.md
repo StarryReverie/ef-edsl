@@ -142,7 +142,7 @@ A feature defines the types (a.k.a. schemas) of its computation value and the ex
 
 The `computation` function is how a feature produces its value and effects. This function accepts at least three parameters `requisites`, `extensions`, and `rawExtensions`. `requisites` contains values of all features required by the current feature. `rawExtensions` consists of other features' extension data to the current feature, grouped by this feature's extension point name and other feature's name. `extensions` is a merged version of `rawExtensions` without feature's name. The result of the `computation` function consists of `value`, `extensions` and `effects`.
 
-The canonical schema definitons of feature and feature's computation result are [`feature.nix`](./src/impl/parser/options/feature.nix) and [`computation.nix`](./src/impl/parser/options/computation.nix)
+The canonical schema definitions of feature and feature's computation result are [`feature.nix`](./src/impl/parser/options/feature.nix) and [`computation.nix`](./src/impl/parser/options/computation.nix)
 
 ### Dependency and Data Flow
 

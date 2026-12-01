@@ -1,7 +1,8 @@
 { lib, extraArgs, ... }:
 let
-  inherit (extraArgs.useEf "dependency")
-    makeDependencyGraph
+  makeDependencyGraphRaw = (extraArgs.useEf "dependency").makeDependencyGraph;
+  inherit (extraArgs.useEf "scope")
+    featuresToFlatScope
     ;
   inherit (extraArgs.useEf "dsl")
     useExplicitly
@@ -9,6 +10,10 @@ let
     ;
 in
 let
+  makeDependencyGraph =
+    allFeatures: explicitlyEnabledFeaturePaths:
+    makeDependencyGraphRaw (featuresToFlatScope allFeatures) explicitlyEnabledFeaturePaths;
+
   makeFeature =
     {
       requires ? [ ],
@@ -81,6 +86,12 @@ in
             "x"
             "y"
           ];
+      nested = toGraph {
+        "app/base" = makeFeature { };
+        "app/main" = makeFeature {
+          requires = [ (useImplicitly "base") ];
+        };
+      } [ "app/main" ];
     };
     expected = {
       empty = { };
@@ -123,6 +134,16 @@ in
         };
         "y" = {
           required = [ "x" ];
+          extendedBy = [ ];
+        };
+      };
+      nested = {
+        "app/base" = {
+          required = [ ];
+          extendedBy = [ ];
+        };
+        "app/main" = {
+          required = [ "app/base" ];
           extendedBy = [ ];
         };
       };
@@ -181,6 +202,18 @@ in
             "c"
             "d"
           ];
+      nested =
+        toGraph
+          {
+            "app/target" = makeFeature { };
+            "app/extender" = makeFeature {
+              extends = [ "target" ];
+            };
+          }
+          [
+            "app/target"
+            "app/extender"
+          ];
     };
     expected = {
       extensions = {
@@ -228,6 +261,16 @@ in
         "d" = {
           required = [ ];
           extendedBy = [ ];
+        };
+      };
+      nested = {
+        "app/extender" = {
+          required = [ ];
+          extendedBy = [ ];
+        };
+        "app/target" = {
+          required = [ ];
+          extendedBy = [ "app/extender" ];
         };
       };
     };

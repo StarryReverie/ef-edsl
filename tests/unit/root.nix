@@ -324,6 +324,124 @@ in
     };
   };
 
+  "hierarchical requires resolve against the current scope" = {
+    expr =
+      let
+        result =
+          (runFeatures
+            {
+              enabledFeatures = [ "app/main" ];
+              extraArgs = { };
+            }
+            {
+              "app/base" =
+                { lib, ... }:
+                {
+                  schemas = {
+                    value.n = lib.mkOption { type = lib.types.int; };
+                    extensions = { };
+                  };
+                  computation = { ... }: {
+                    value = {
+                      n = 1;
+                    };
+                    extensions = { };
+                  };
+                };
+              "app/main" =
+                { lib, efLib, ... }:
+                {
+                  requires = [ (efLib.useImplicitly "base") ];
+                  schemas = {
+                    value.n = lib.mkOption { type = lib.types.int; };
+                    extensions = { };
+                  };
+                  computation = { requisites, ... }: {
+                    value = {
+                      n = requisites."base".n + 1;
+                    };
+                    extensions = { };
+                  };
+                };
+            }
+          ).result;
+      in
+      {
+        paths = lib.attrsets.attrNames result;
+        main = result."app/main".value;
+      };
+    expected = {
+      paths = [
+        "app/base"
+        "app/main"
+      ];
+      main = {
+        n = 2;
+      };
+    };
+  };
+
+  "hierarchical extensions reach the extended target" = {
+    expr =
+      let
+        result =
+          (runFeatures
+            {
+              enabledFeatures = [
+                "app/target"
+                "app/extender"
+              ];
+              extraArgs = { };
+            }
+            {
+              "app/target" =
+                { lib, ... }:
+                {
+                  schemas = {
+                    value.got = lib.mkOption { type = lib.types.str; };
+                    extensions.profile = {
+                      content = lib.mkOption { type = lib.types.str; };
+                    };
+                  };
+                  computation = { rawExtensions, ... }: {
+                    value = {
+                      got = rawExtensions.profile."app/extender".content;
+                    };
+                    extensions = { };
+                  };
+                };
+              "app/extender" =
+                { lib, ... }:
+                {
+                  extends = [ "target" ];
+                  schemas = {
+                    value = { };
+                    extensions = { };
+                  };
+                  computation = { ... }: {
+                    value = { };
+                    extensions."target".profile = {
+                      content = "from-extender";
+                    };
+                  };
+                };
+            }
+          ).result;
+      in
+      {
+        target = result."app/target".value;
+        extender = result."app/extender".extensions;
+      };
+    expected = {
+      target = {
+        got = "from-extender";
+      };
+      extender."app/target".profile = {
+        content = "from-extender";
+      };
+    };
+  };
+
   "feature paths are validated" = {
     expr =
       let
@@ -343,14 +461,20 @@ in
       in
       {
         validPaths = lib.attrsets.attrNames (runWithPath "valid_Name-123").result;
-        slashRejected = throws "bad/name";
+        nestedPaths = lib.attrsets.attrNames (runWithPath "scope/feature").result;
+        emptySegmentRejected = throws "scope//feature";
+        leadingSlashRejected = throws "/scope/feature";
+        trailingSlashRejected = throws "scope/feature/";
         spaceRejected = throws "bad name";
         dotRejected = throws "bad.name";
         emptyRejected = throws "";
       };
     expected = {
       validPaths = [ "valid_Name-123" ];
-      slashRejected = true;
+      nestedPaths = [ "scope/feature" ];
+      emptySegmentRejected = true;
+      leadingSlashRejected = true;
+      trailingSlashRejected = true;
       spaceRejected = true;
       dotRejected = true;
       emptyRejected = true;

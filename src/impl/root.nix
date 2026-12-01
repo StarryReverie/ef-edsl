@@ -12,6 +12,9 @@ let
   inherit (use "parser")
     parseFeatureDefinition
     ;
+  inherit (use "scope")
+    featuresToFlatScope
+    ;
 in
 let
   runFeatures = # ... -> AttrSet | Computation result of all features
@@ -21,14 +24,6 @@ let
     }:
     allRawFeatures: # AttrSet | All parsed feature definitions
     let
-      allPathsValid = lib.lists.all (
-        path:
-        if builtins.match "[A-Za-z0-9_\\-]+" path != null then
-          true
-        else
-          builtins.throw "'${path}' is not a valid feature path, only alphabets, digits, underscores, and hyphens are valid characters"
-      ) (lib.attrsets.attrNames allRawFeatures);
-
       allFeatures = lib.attrsets.mapAttrs (
         path: rawFeature:
         parseFeatureDefinition {
@@ -38,22 +33,26 @@ let
         } rawFeature
       ) allRawFeatures;
 
+      flatFeatureScope = featuresToFlatScope allFeatures;
+
       result = runFeatureComputations {
         explicitlyEnabledFeaturePaths = enabledFeatures;
-      } allFeatures;
+      } flatFeatureScope;
     in
-    builtins.deepSeq allPathsValid result;
+    result;
 
   # Run each feature's computation in toposort order of dependency graph
   runFeatureComputations = # ... -> AttrSet | Computation result of all features
     {
       explicitlyEnabledFeaturePaths, # [String] | All explicitly enabled features' paths
     }:
-    allFeatures: # AttrSet | All parsed feature definitions
+    flatFeatureScope: # AttrSet | All features' definitions and metadata in a flat scope
     let
-      graph = makeDependencyGraph allFeatures explicitlyEnabledFeaturePaths;
+      graph = makeDependencyGraph flatFeatureScope explicitlyEnabledFeaturePaths;
 
-      extensionSchemas = lib.attrsets.mapAttrs (_: feature: feature.schemas.extensions) allFeatures;
+      extensionSchemas = lib.attrsets.mapAttrs (
+        _: featureContext: featureContext.definition.schemas.extensions
+      ) flatFeatureScope;
 
       result = lib.attrsets.mapAttrs (
         featurePath: featureNode:
@@ -63,7 +62,7 @@ let
           computedResults = result;
           requiredFeaturePaths = featureNode.required;
           extendingFeaturePaths = featureNode.extendedBy;
-        } allFeatures.${featurePath}
+        } flatFeatureScope.${featurePath}
       ) graph;
     in
     {

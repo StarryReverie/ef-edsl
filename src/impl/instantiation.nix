@@ -22,50 +22,110 @@ let
       requiredFeaturePaths, # [String] | All required features' paths
       extendingFeaturePaths, # [String] | All paths of features that extend this feature
     }:
-    feature: # AttrSet | Parsed feature definition
+    featureContext: # AttrSet | The feature context
     let
-      requisites = builtins.addErrorContext "while preparing requisites for feature '${featurePath}'" (
-        collectRequisites {
-          inherit requiredFeaturePaths;
-        } computedResults
-      );
-      rawExtensions = builtins.addErrorContext "while preparing extensions for feature '${featurePath}'" (
-        collectRawExtensions {
-          extendingFeaturePaths = extendingFeaturePaths;
-          currentFeaturePath = featurePath;
-          extensionNames = lib.attrsets.attrNames feature.schemas.extensions;
-        } computedResults
-      );
-      extensions =
-        builtins.addErrorContext "while preparing merged extensions for feature '${featurePath}'"
-          (
-            mergeRawExtensions {
-              extensionSchemas = feature.schemas.extensions;
-              inherit featurePath;
-            } rawExtensions
-          );
+      requisites = prepareRequisitesArgs {
+        inherit featurePath requiredFeaturePaths;
+      } featureContext computedResults;
+
+      extensionsRes = prepareExtensionsArgs {
+        inherit featurePath extendingFeaturePaths;
+      } featureContext computedResults;
+      inherit (extensionsRes) extensions rawExtensions;
 
       result =
         let
           rawResult = parseFeatureComputation {
             inherit featurePath;
-          } (feature.computation { inherit requisites extensions rawExtensions; });
+          } (featureContext.definition.computation { inherit requisites extensions rawExtensions; });
 
-          filteredExtensionSchemas = lib.attrsets.genAttrs feature.extends (
-            otherFeaturePath:
+          # Make schema attrset keyed by relative path
+          filteredExtensionSchemas = lib.attrsets.genAttrs featureContext.definition.extends (
+            otherFeatureRelativePath:
+            let
+              otherFeaturePath = featureContext.pathResolution.${otherFeatureRelativePath};
+            in
             extensionSchemas.${otherFeaturePath}
               or (builtins.throw "feature '${otherFeaturePath}' extended by the current feature '${featurePath}' doesn't exist")
           );
-        in
-        builtins.addErrorContext "while evaluating computation of feature '${featurePath}'" (
-          validateComputationResult {
-            valueSchema = feature.schemas.value;
+
+          validResult = validateComputationResult {
+            valueSchema = featureContext.definition.schemas.value;
             extensionSchemas = filteredExtensionSchemas;
             inherit featurePath;
-          } rawResult
-        );
+          } rawResult;
+
+          # The extension data inside `validResult` is keyed by relative path. Convert to absolute.
+          transformedResult = validResult // {
+            extensions = lib.attrsets.mapAttrs' (
+              otherFeatureRelativePath:
+              lib.attrsets.nameValuePair (featureContext.pathResolution.${otherFeatureRelativePath})
+            ) validResult.extensions;
+          };
+        in
+        builtins.addErrorContext "while evaluating computation of feature '${featurePath}'" transformedResult;
     in
     result;
+
+  # Collect the current feature's required features' computation values, which can be retrieved by
+  # relative path used in the current feature's `requires` declaration
+  prepareRequisitesArgs =
+    {
+      featurePath, # String | Path of this feature
+      requiredFeaturePaths, # [String] | All required features' paths
+    }:
+    featureContext: # AttrSet | The feature context
+    computedResults: # AttrSet | Previously computed features' results
+    let
+      absoluteRequisites =
+        builtins.addErrorContext "while preparing requisites for feature '${featurePath}'"
+          (
+            collectRequisites {
+              inherit requiredFeaturePaths;
+            } computedResults
+          );
+
+      result =
+        lib.attrsets.genAttrs (lib.lists.map ({ path, ... }: path) featureContext.definition.requires)
+          (
+            otherFeatureRelativePath:
+            let
+              otherFeaturePath = featureContext.pathResolution.${otherFeatureRelativePath};
+            in
+            absoluteRequisites.${otherFeaturePath}
+          );
+    in
+    result;
+
+  # Collect all other features' extension values to the current feature
+  prepareExtensionsArgs =
+    {
+      featurePath, # String | Path of this feature
+      extendingFeaturePaths, # [String] | All paths of features that extend this feature
+    }:
+    featureContext: # AttrSet | The feature context
+    computedResults: # AttrSet | Previously computed features' results
+    let
+      rawExtensions = builtins.addErrorContext "while preparing extensions for feature '${featurePath}'" (
+        collectRawExtensions {
+          extendingFeaturePaths = extendingFeaturePaths;
+          currentFeaturePath = featurePath;
+          extensionNames = lib.attrsets.attrNames featureContext.definition.schemas.extensions;
+        } computedResults
+      );
+
+      extensions =
+        builtins.addErrorContext "while preparing merged extensions for feature '${featurePath}'"
+          (
+            mergeRawExtensions {
+              extensionSchemas = featureContext.definition.schemas.extensions;
+              inherit featurePath;
+            } rawExtensions
+          );
+    in
+    {
+      inherit rawExtensions extensions;
+    };
 in
 {
   inherit
