@@ -310,7 +310,7 @@ in
     } [ "a" ];
     expectedError = {
       type = "ThrownError";
-      message = "feature 'z' depends on non-existent feature 'ghost'";
+      msg = "feature 'z' depends on non-existent feature 'ghost'";
     };
   };
 
@@ -414,7 +414,7 @@ in
     } [ "a" ];
     expectedError = {
       type = "ThrownError";
-      message = "encountered cyclic dependency path";
+      msg = "encountered cyclic dependency path";
     };
   };
 }

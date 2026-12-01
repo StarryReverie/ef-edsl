@@ -132,7 +132,7 @@ in
     };
     expectedError = {
       type = "ThrownError";
-      message = "<test-feature>";
+      msg = "<test-feature>";
     };
   };
 
@@ -143,7 +143,7 @@ in
     };
     expectedError = {
       type = "ThrownError";
-      message = "not of type";
+      msg = "not of type";
     };
   };
 
@@ -152,7 +152,7 @@ in
     };
     expectedError = {
       type = "ThrownError";
-      message = "no value defined";
+      msg = "no value defined";
     };
   };
 }

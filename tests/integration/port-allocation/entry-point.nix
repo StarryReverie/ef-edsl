@@ -4,13 +4,12 @@
   efApi,
 }:
 let
-  features =
-    {
-      "miscellaneous" = import ./features/miscellaneous.nix;
-      "registry" = import ./features/registry.nix;
-    }
-    // (import ./features/service-ef.nix { inherit pkgs; })
-    // (import ./features/service-hello.nix { inherit pkgs; });
+  features = {
+    "miscellaneous" = import ./features/miscellaneous.nix;
+    "registry" = import ./features/registry.nix;
+  }
+  // (import ./features/service-ef.nix { inherit pkgs; })
+  // (import ./features/service-hello.nix { inherit pkgs; });
 
   runResult = efApi.runFeatures {
     enabledFeatures = [

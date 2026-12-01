@@ -57,7 +57,7 @@ in
     };
     expectedError = {
       type = "ThrownError";
-      message = "<test-computation>";
+      msg = "<test-computation>";
     };
   };
 
@@ -67,7 +67,7 @@ in
     };
     expectedError = {
       type = "ThrownError";
-      message = "not of type";
+      msg = "not of type";
     };
   };
 }
