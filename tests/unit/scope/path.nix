@@ -94,11 +94,11 @@ in
     };
     expected = {
       plain = {
-        anchorType = "current";
+        anchorType = "none";
         path = "foo";
       };
       plainNested = {
-        anchorType = "current";
+        anchorType = "none";
         path = "a/b";
       };
       root = {
@@ -167,43 +167,43 @@ in
 
   "relative paths are resolved against the current path" = {
     expr = {
-      currentLeaf = resolveRelativePath "a/b/c" {
+      currentLeaf = resolveRelativePath { } "a/b/c" {
         anchorType = "current";
         path = "d";
       };
-      currentNested = resolveRelativePath "a/b/c" {
+      currentNested = resolveRelativePath { } "a/b/c" {
         anchorType = "current";
         path = "d/e";
       };
-      currentSibling = resolveRelativePath "a/b" {
+      currentSibling = resolveRelativePath { } "a/b" {
         anchorType = "current";
         path = "c";
       };
-      currentFromRoot = resolveRelativePath "a" {
+      currentFromRoot = resolveRelativePath { } "a" {
         anchorType = "current";
         path = "b";
       };
-      currentFromRootNested = resolveRelativePath "a" {
+      currentFromRootNested = resolveRelativePath { } "a" {
         anchorType = "current";
         path = "b/c";
       };
-      root = resolveRelativePath "a/b/c" {
+      root = resolveRelativePath { } "a/b/c" {
         anchorType = "root";
         path = "d";
       };
-      rootFromRoot = resolveRelativePath "a" {
+      rootFromRoot = resolveRelativePath { } "a" {
         anchorType = "root";
         path = "d/e";
       };
-      sub = resolveRelativePath "a/b" {
+      sub = resolveRelativePath { } "a/b" {
         anchorType = "sub";
         path = "c";
       };
-      subNested = resolveRelativePath "a/b/c" {
+      subNested = resolveRelativePath { } "a/b/c" {
         anchorType = "sub";
         path = "d";
       };
-      subFromRoot = resolveRelativePath "a" {
+      subFromRoot = resolveRelativePath { } "a" {
         anchorType = "sub";
         path = "b/c";
       };
@@ -223,7 +223,7 @@ in
   };
 
   "an invalid anchor type is rejected" = {
-    expr = resolveRelativePath "a/b" {
+    expr = resolveRelativePath { } "a/b" {
       anchorType = "bogus";
       path = "c";
     };
@@ -233,19 +233,73 @@ in
     };
   };
 
+  "unanchored paths search scopes from the current path outward" = {
+    expr = {
+      sibling = resolveRelativePath {
+        "a/b/x" = true;
+        "a/x" = true;
+        "x" = true;
+      } "a/b/c" (parseRelativePath "x");
+      parent = resolveRelativePath {
+        "a/x" = true;
+        "x" = true;
+      } "a/b/c" (parseRelativePath "x");
+      root = resolveRelativePath {
+        "x" = true;
+      } "a/b/c" (parseRelativePath "x");
+      nested = resolveRelativePath {
+        "a/b/x/y" = true;
+        "a/x/y" = true;
+        "x/y" = true;
+      } "a/b/c" (parseRelativePath "x/y");
+      childIgnored = throws (
+        resolveRelativePath {
+          "a/b/c/x" = true;
+        } "a/b/c" (parseRelativePath "x")
+      );
+      child = resolveRelativePath { } "a/b/c" (parseRelativePath "@sub/x");
+      rootLevel = resolveRelativePath {
+        "x" = true;
+      } "a" (parseRelativePath "x");
+    };
+    expected = {
+      sibling = "a/b/x";
+      parent = "a/x";
+      root = "x";
+      nested = "a/b/x/y";
+      childIgnored = true;
+      child = "a/b/c/x";
+      rootLevel = "x";
+    };
+  };
+
+  "an unanchored path without a matching feature is rejected" = {
+    expr = resolveRelativePath { } "a/b/c" (parseRelativePath "x");
+    expectedError = {
+      type = "ThrownError";
+      msg = "cannot resolve relative feature path";
+    };
+  };
+
   "parsed relative paths resolve end to end" = {
     expr =
       let
         currentPath = "a/b/c";
-        resolve = relative: resolveRelativePath currentPath (parseRelativePath relative);
+        availablePaths = {
+          "a/b/d" = true;
+          "d" = true;
+        };
+        resolve = relative: resolveRelativePath availablePaths currentPath (parseRelativePath relative);
       in
       {
         root = resolve "@root/d";
         sub = resolve "@sub/d";
         current = resolve "@current/d";
         plain = resolve "d";
-        rootFromRoot = resolveRelativePath "a" (parseRelativePath "@root/d/e");
-        currentFromRoot = resolveRelativePath "a" (parseRelativePath "d");
+        rootFromRoot = resolveRelativePath { } "a" (parseRelativePath "@root/d/e");
+        currentFromRoot = resolveRelativePath {
+          "d" = true;
+        } "a" (parseRelativePath "d");
       };
     expected = {
       root = "d";

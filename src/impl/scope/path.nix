@@ -38,24 +38,42 @@ let
       }
     else
       {
-        anchorType = "current";
+        anchorType = "none";
         path = parsePurePath str;
       };
 
   # Resolve a relative parsed relative path to a absolute path with respect to current absolute path
   resolveRelativePath = # ... -> String | The relative path's corresponding canonical path
+    availablePaths: # AttrSet | Set of all available features' paths
     currentPath: # String | The current absolute path
     relativePath: # { anchorType :: String, path :: String } | The relative path
+    let
+      parentScope = path: lib.strings.removePrefix "/" (lib.filesystem.dirOf "/${path}");
+
+      joinPath = scope: path: if scope == "" then path else "${scope}/${path}";
+
+      currentScope = parentScope currentPath;
+
+      resolveUnanchoredRelativePath =
+        scope:
+        let
+          candidate = joinPath scope relativePath.path;
+        in
+        if lib.attrsets.hasAttr candidate availablePaths then
+          candidate
+        else if scope == "" then
+          builtins.throw "cannot resolve relative feature path '${relativePath.path}' from '${currentPath}'"
+        else
+          resolveUnanchoredRelativePath (parentScope scope);
+    in
     if relativePath.anchorType == "root" then
       relativePath.path
     else if relativePath.anchorType == "sub" then
       "${currentPath}/${relativePath.path}"
     else if relativePath.anchorType == "current" then
-      let
-        matched = lib.strings.match "(.*)/${pathSegmentRegex}" currentPath;
-        currentScope = if matched != null then "${lib.lists.head matched}/" else "";
-      in
-      "${currentScope}${relativePath.path}"
+      joinPath currentScope relativePath.path
+    else if relativePath.anchorType == "none" then
+      resolveUnanchoredRelativePath currentScope
     else
       builtins.throw "unreachable: encountered invalid relative path anchor type: '${relativePath.anchorType}'";
 in

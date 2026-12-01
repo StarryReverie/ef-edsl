@@ -348,7 +348,7 @@ in
     expr = makeDependencyGraph {
       "a" = makeFeature { };
       "z" = makeFeature {
-        requires = [ (useImplicitly "ghost") ];
+        requires = [ (useImplicitly "@root/ghost") ];
       };
     } [ "a" ];
     expectedError = {

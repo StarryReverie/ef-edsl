@@ -16,7 +16,7 @@ let
       let
         pathResolution = lib.attrsets.genAttrs (
           (lib.map ({ path, ... }: path) feature.requires) ++ feature.extends
-        ) (depPath: resolveRelativePath path (parseRelativePath depPath));
+        ) (depPath: resolveRelativePath allFeatures path (parseRelativePath depPath));
       in
       lib.attrsets.nameValuePair (parsePurePath path) {
         definition = feature;
