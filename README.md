@@ -134,15 +134,63 @@ ef actually stands for *effectful feature*. In ef, a *feature* is a computation 
 }
 ```
 
-Each feature should have a unique identifier, which is specified in the outer attrset which collects all feature definitions by name. A valid identifier should only contains alphabets, digits, underscores, and hyphens. I'm working on implementing scoped features, so `/` is reserved for future use.
+A feature's definition comprises of the following parts:
 
-A feature declares its dependency relationship using `requires` and `extends`. If feature `A` `requires` feature `B`, then feature `A` can use feature `B`'s computation result value as its input. If feature `C` `extends` feature `D`, then feature `D` can receive feature `C`'s extension data complied with its own schema definition.
+- Dependency relationship: using `requires` and `extends`. If feature `A` `requires` feature `B`, then feature `A` can use feature `B`'s computation result value as its input. If feature `C` `extends` feature `D`, then feature `D` can receive feature `C`'s extension data complied with its own schema definition.
 
 A feature defines the types (a.k.a. schemas) of its computation value and the extension data it will receive. `schemas.value` specifies the shape of computation value, while `schemas.extensions.<extensionName>` is for each extension point. A feature only has a single output value but can have multiple extension points. All these type definitions use existing Nix module option types to do the validation, so you can set `schema.value` to a naked `lib.mkOption { ... }` or an option tree `{ someValue = lib.mkOption { ... }; ... }`.
 
 The `computation` function is how a feature produces its value and effects. This function accepts at least three parameters `requisites`, `extensions`, and `rawExtensions`. `requisites` contains values of all features required by the current feature. `rawExtensions` consists of other features' extension data to the current feature, grouped by this feature's extension point name and other feature's name. `extensions` is a merged version of `rawExtensions` without feature's name. The result of the `computation` function consists of `value`, `extensions` and `effects`.
 
 The canonical schema definitions of feature and feature's computation result are [`feature.nix`](./src/impl/parser/options/feature.nix) and [`computation.nix`](./src/impl/parser/options/computation.nix)
+
+### Scoping and Path Resolution
+
+All features are organized as a hierarchical scope tree. In this tree, every feature is uniquely identified by its *path*. The tree structure is similar to the module structure of a Rust or Haskell project, where each tree node is a feature. Specifically, branch nodes are also features.
+
+The following is an example list of all features' paths, i.e. a flattened feature tree:
+
+```plain
+- system/hardware
+- system/services/nextcloud
+- system/services/nextcloud/main
+- system/services/nextcloud/storage
+- system/services/navidrome
+- system/services/navidrome/storage
+- users/starryreverie
+- users/starryreverie/environment
+- users/starryreverie/helix
+- users/starryreverie/shell
+- users/starryreverie/shell/zsh
+```
+
+The corresponding tree structure is:
+
+```plain
+- system (none)
+    - hardware
+    - services (none)
+        - nextcloud
+            - main
+            - storage
+        - navidrome
+            - storage
+- users (none)
+    - starryreverie
+        - environment
+        - shell
+            - zsh
+        - helix
+```
+
+When declaring `requires` and `extends`, you can use multiple forms of relative paths to resolve to another feature. Take `system/hardware/services/nextcloud` as an example current feature. Inside this feature's definition, the following kinds of relative paths can be used:
+
+- Prefixed with a `@root/`: walk from the root scope. For example `@root/users/starryreverie` resolves to `users/starryreverie`. 
+- Prefixed with a `@current/`: walk from the scope that the current feature belongs to. For example `@current/navidrome/storage` resolves to `system/services/navidrome/storage`, where the current scope is `system/services`.
+- Prefixed with a `@sub/`: walk from the sub-scope of the same feature name. For example `@sub/main` resolves to `system/services/nextcloud/main`.
+- Without a prefix: all feature names in ancient scopes are visible. If there are duplications, the name in a deeper scope shadows the shallower one. This is similar to variable scoping rule in most programming languages. For example `hardware` resolves to `system/hardware`, but `starryreverie` resolves to nothing because it is not a direct child of any ancient scope of the current feature.
+
+Because this tree structure is not (conveniently) representable in a Nix attrset and backward compatibility reason, you can only pass all features in a flattened attrset whose keys are the absolute paths of features to `runFeatures`.
 
 ### Dependency and Data Flow
 
@@ -158,7 +206,7 @@ Dependency graph must be a directed acyclic graph (DAG). Because I'm convinced t
 
 ### Effects
 
-Effects are generated from feature's `computation` functions. In theory, the feature can be modeled as a `Writer w a` monad where `w` is the effect and `a` is the pure computation result, as Nix modules are `Monoid`s and can be `<>`-ed using `lib.mkMerge` or `imports = [ ... ]`. However, it's almost impossible to implement the `Functor`/`Applicative`/`Monad` instance for features in *Fake Haskell Compiled into Bash* (Nix).
+Effects are generated from feature's `computation` functions. In theory, the feature can be modeled as an `Arrow`. In *Fake Haskell Compiled into Bash* (Nix), although it's difficult and useless to actually implement those typeclass instances for features, the final computation result is equivalent to a real `Arrow` modeling.
 
 ef is designed to be an eDSL over Nix module system, so the most apparent usecase of effects is Nix modules. The `effects` field in the feature's computation result is an attrset whose key is the kind of Nix modules, such as `nixos` or `homeManager`. ef provides the function `effectsToNixModules` that helps merge Nix modules of the same kind into a single module for each kind, then you can pass it to e.g. `lib.evalModules`, `lib.nixosSystem`, and so on.
 
