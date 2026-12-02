@@ -134,9 +134,7 @@ ef actually stands for *effectful feature*. In ef, a *feature* is a computation 
 }
 ```
 
-A feature's definition comprises of the following parts:
-
-- Dependency relationship: using `requires` and `extends`. If feature `A` `requires` feature `B`, then feature `A` can use feature `B`'s computation result value as its input. If feature `C` `extends` feature `D`, then feature `D` can receive feature `C`'s extension data complied with its own schema definition.
+A feature declares its dependency relationship using `requires` and `extends`. If feature `A` `requires` feature `B`, then feature `A` can use feature `B`'s computation result value as its input. If feature `C` `extends` feature `D`, then feature `D` can receive feature `C`'s extension data complied with its own schema definition.
 
 A feature defines the types (a.k.a. schemas) of its computation value and the extension data it will receive. `schemas.value` specifies the shape of computation value, while `schemas.extensions.<extensionName>` is for each extension point. A feature only has a single output value but can have multiple extension points. All these type definitions use existing Nix module option types to do the validation, so you can set `schema.value` to a naked `lib.mkOption { ... }` or an option tree `{ someValue = lib.mkOption { ... }; ... }`.
 
