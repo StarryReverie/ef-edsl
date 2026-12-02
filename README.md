@@ -188,7 +188,7 @@ When declaring `requires` and `extends`, you can use multiple forms of relative 
 - Prefixed with a `@sub/`: walk from the sub-scope of the same feature name. For example `@sub/main` resolves to `system/services/nextcloud/main`.
 - Without a prefix: all feature names in ancient scopes are visible. If there are duplications, the name in a deeper scope shadows the shallower one. This is similar to variable scoping rule in most programming languages. For example `hardware` resolves to `system/hardware`, but `starryreverie` resolves to nothing because it is not a direct child of any ancient scope of the current feature.
 
-Because this tree structure is not (conveniently) representable in a Nix attrset and backward compatibility reason, you can only pass all features in a flattened attrset whose keys are the absolute paths of features to `runFeatures`.
+Because this tree structure is not (conveniently) representable in a Nix attrset, and for backward compatibility reason, you can only pass all features in a flattened attrset whose keys are the absolute paths of features to `runFeatures`.
 
 ### Dependency and Data Flow
 
