@@ -31,9 +31,13 @@ In ef, you need to write *feature*, the unit of configurations. Features are pas
 
   outputs = { nixpkgs, ef, ... }:
     let
-      features = {
-        hello = import ./features/hello.nix;
-      };
+      features = ef.lib.loadFeatures ./features;
+      # Without auto loading, you can write something like this:
+      # features = {
+      #   "hello" = import ./features/hello.nix;
+      #   "hello/internal" = import ./features/hello/internal.nix;
+      # };
+       
       # You can also use `ef.mkLib { lib = nixpkgs.lib; }` to get a `ef.lib`.
       runResult = ef.lib.runFeatures {
         enabledFeatures = [ "hello" ];
@@ -188,7 +192,7 @@ When declaring `requires` and `extends`, you can use multiple forms of relative 
 - Prefixed with a `@sub/`: walk from the sub-scope of the same feature name. For example `@sub/main` resolves to `system/services/nextcloud/main`.
 - Without a prefix: all feature names in ancient scopes are visible. If there are duplications, the name in a deeper scope shadows the shallower one. This is similar to variable scoping rule in most programming languages. For example `hardware` resolves to `system/hardware`, but `starryreverie` resolves to nothing because it is not a direct child of any ancient scope of the current feature.
 
-Because this tree structure is not (conveniently) representable in a Nix attrset, and for backward compatibility reason, you can only pass all features in a flattened attrset whose keys are the absolute paths of features to `runFeatures`.
+Because this tree structure is not (conveniently) representable in a Nix attrset, and for backward compatibility reason, you can only pass all features in a flattened attrset whose keys are the absolute paths of features to `runFeatures`. This feature attrset can be loaded using `loadFeatures` from ef's public API.
 
 ### Dependency and Data Flow
 
