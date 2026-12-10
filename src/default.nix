@@ -6,6 +6,9 @@ let
   inherit (modules) use;
 in
 {
+  inherit (use "loader")
+    loadFeatures
+    ;
   inherit (use "root")
     runFeatures
     effectsToNixModules
