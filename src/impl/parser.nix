@@ -1,6 +1,7 @@
 { lib, use, ... }:
 let
   inherit (use "parser.options")
+    evalWithOption
     parseWithOption
     ;
   inherit (use "parser.options.computation")
@@ -30,15 +31,24 @@ let
     } (featureDef featureArgs);
 
   # Given a feature computation's result, check its schema and return it if valid
-  parseFeatureComputation = # ... -> AttrSet | Valid computation result
+  parseFeatureComputation = # ... -> AttrSet | Valid computation result and raw extension definitions
     {
       featurePath, # String | Path of this feature
     }:
     computationResult: # AttrSet | Raw computation result
-    parseWithOption {
-      options = computationOption;
-      location = "<ef-computation:feature='${featurePath}'>";
-    } computationResult;
+    let
+      evaluated = evalWithOption {
+        options = computationOption;
+        location = "<ef-computation:feature='${featurePath}'>";
+      } computationResult;
+    in
+    {
+      inherit (evaluated) config;
+
+      # Keep raw definitions rather than the merged value, so that module properties such as
+      # `lib.mkBefore` and `lib.mkAfter` survive until extension merging.
+      extensionDefinitions = evaluated.options.extensions.definitions;
+    };
 in
 {
   inherit

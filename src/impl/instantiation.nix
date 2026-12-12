@@ -4,6 +4,7 @@ let
     validateComputationResult
     ;
   inherit (use "instantiation.pre")
+    collectExtensionDefinitions
     collectRawExtensions
     collectRequisites
     mergeRawExtensions
@@ -35,7 +36,7 @@ let
 
       result =
         let
-          rawResult = parseFeatureComputation {
+          parsedComputation = parseFeatureComputation {
             inherit featurePath;
           } (featureContext.definition.computation { inherit requisites extensions rawExtensions; });
 
@@ -54,14 +55,17 @@ let
             extensionSchemas = filteredExtensionSchemas;
             inherit featurePath;
             inherit (featureContext) pathResolution;
-          } rawResult;
+          } parsedComputation.config;
 
-          # The extension data inside `validResult` is keyed by relative path. Convert to absolute.
+          # The extension data is keyed by relative path. Convert to absolute.
+          resolveExtensionTarget = lib.attrsets.mapAttrs' (
+            otherFeatureRelativePath:
+            lib.attrsets.nameValuePair (featureContext.pathResolution.${otherFeatureRelativePath})
+          );
+
           transformedResult = validResult // {
-            extensions = lib.attrsets.mapAttrs' (
-              otherFeatureRelativePath:
-              lib.attrsets.nameValuePair (featureContext.pathResolution.${otherFeatureRelativePath})
-            ) validResult.extensions;
+            extensions = resolveExtensionTarget validResult.extensions;
+            extensionDefinitions = lib.lists.map resolveExtensionTarget parsedComputation.extensionDefinitions;
           };
         in
         builtins.addErrorContext "while evaluating computation of feature '${featurePath}'" transformedResult;
@@ -115,13 +119,23 @@ let
         } computedResults
       );
 
+      extensionDefinitions =
+        builtins.addErrorContext "while preparing extension definitions for feature '${featurePath}'"
+          (
+            collectExtensionDefinitions {
+              extendingFeaturePaths = extendingFeaturePaths;
+              currentFeaturePath = featurePath;
+              extensionNames = lib.attrsets.attrNames featureContext.definition.schemas.extensions;
+            } computedResults
+          );
+
       extensions =
         builtins.addErrorContext "while preparing merged extensions for feature '${featurePath}'"
           (
             mergeRawExtensions {
               extensionSchemas = featureContext.definition.schemas.extensions;
               inherit featurePath;
-            } rawExtensions
+            } extensionDefinitions
           );
     in
     {
